@@ -163,8 +163,9 @@
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--navy);
-      cursor: default;
+      cursor: pointer;
     }
+    .organ-btn:not([disabled]):hover { background: var(--surface-muted); }
     .organ-btn.active {
       background: var(--accent);
       border-color: var(--accent);
@@ -175,7 +176,37 @@
       cursor: not-allowed;
       font-weight: 550;
     }
+    .biopsy-pads { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .prostate-count-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-bottom: 0.75rem;
+    }
+    .prostate-count-row .btn-secondary { min-width: 2rem; padding: 0.2rem 0.55rem; font-weight: 700; }
+    .prostate-core-range { font-weight: 650; color: var(--navy); min-width: 3.6rem; text-align: center; }
+    .prostate-cores { display: grid; gap: 0.45rem; }
+    .prostate-core {
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 0.45rem 0.55rem; background: var(--surface-muted);
+    }
+    .prostate-core-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .prostate-roman { font-weight: 700; color: var(--navy); min-width: 2.2rem; }
+    .prostate-adeno-extra { display: none; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.45rem; margin-top: 0.4rem; }
+    .prostate-core.is-adeno .prostate-adeno-extra { display: flex; }
+    .prostate-plus { color: var(--text-muted); font-weight: 700; }
+    .prostate-involvement {
+      width: 8rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border);
+      border-radius: var(--radius-sm); background: var(--surface); color: var(--text);
+      font-family: var(--font-ui); font-size: 0.82rem;
+    }
+    .prostate-finding-row {
+      display: grid; grid-template-columns: minmax(11rem, 15rem) 1fr;
+      align-items: center; gap: 0.4rem;
+    }
+    @media (max-width: 560px) { .prostate-finding-row { grid-template-columns: 1fr; } }
 
+    .biopsy-pads { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .biopsy-pads button { font: inherit; font-size: 0.82rem; font-weight: 650; min-height: 2rem; padding: 0.2rem 0.65rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--navy); cursor: pointer; }
+    .biopsy-pads button:hover { background: var(--surface-muted); }
+    .biopsy-pads button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .groups { display: grid; gap: 0.7rem; }
     .group { min-width: 0; }
     .section-label {
@@ -323,7 +354,7 @@
   <div class="banner">
     <strong>Standalone preview</strong> of the Small biopsy mode (the live path is the third toggle on
     <a href="https://ericfumc.github.io/reporting/index2.html">index2.html</a>).
-    Gastric biopsy first; other organs can be added later. Click a selected button again to clear it.
+    Gastric and Prostate builders; Colon is still later. Click a selected button again to clear it.
   </div>
 
   <main>
@@ -333,10 +364,24 @@
       </div>
       <div class="organ-row">
         <span class="section-label">Organ</span>
-        <button type="button" class="organ-btn active" aria-pressed="true">Gastric</button>
-        <button type="button" class="organ-btn" disabled title="Not in this preview">Colon</button>
+        <button type="button" class="organ-btn active" id="organGastricBtn" data-organ="gastric" aria-pressed="true">Gastric</button>
+        <button type="button" class="organ-btn" id="organProstateBtn" data-organ="prostate" aria-pressed="false">Prostate</button>
+        <button type="button" class="organ-btn" disabled title="Not available yet">Colon</button>
       </div>
-      <div class="groups" id="groups"></div>
+      <div id="gastricPanel">
+        <div class="groups" id="groups"></div>
+      </div>
+      <div id="prostatePanel" hidden>
+        <div class="prostate-count-row">
+          <span class="section-label">Cores</span>
+          <button type="button" class="btn-secondary" id="prostateRemoveCore" aria-label="Remove last core">−</button>
+          <span id="prostateCoreRange" class="prostate-core-range">I–VI</span>
+          <button type="button" class="btn-secondary" id="prostateAddCore" aria-label="Add a core">+</button>
+        </div>
+        <div id="prostateCores" class="prostate-cores"></div>
+        <div class="section-label" style="margin:0.85rem 0 0.4rem">Case-level findings</div>
+        <div id="prostateFindings" class="groups"></div>
+      </div>
       <div class="actions-bar">
         <button type="button" class="btn-secondary" id="btnTypical">Load typical example</button>
         <button type="button" class="btn-secondary" id="btnClear">Clear</button>
@@ -355,24 +400,43 @@
         </button>
         <span class="status-msg" id="status" role="status"></span>
       </div>
-      <p class="hint">Diagnosis line plus a short microscopic paragraph for benign, non-neoplastic mucosa, in the style of the existing Gastritis small-biopsy template. Unselected items are left out.</p>
+      <p class="hint" id="biopsyHint">Diagnosis line plus a short microscopic paragraph for benign, non-neoplastic mucosa, in the style of the existing Gastritis small-biopsy template. Unselected items are left out.</p>
     </section>
 
     <p class="disclaimer">Preview for comment, created for Eric Fu. Not published. For personal use. Non-profit and not for circulation.</p>
   </main>
 
   <script src="gastric-biopsy-report.js"></script>
+  <script src="prostate-biopsy-report.js"></script>
   <script>
     (function () {
-      const api = window.GastricBiopsyReport;
+      const gastricApi = window.GastricBiopsyReport;
+      const prostateApi = window.ProstateBiopsyReport;
       const groupsEl = document.getElementById("groups");
       const outputEl = document.getElementById("output");
       const copyBtn = document.getElementById("btnCopy");
       const statusEl = document.getElementById("status");
+      const gastricPanel = document.getElementById("gastricPanel");
+      const prostatePanel = document.getElementById("prostatePanel");
+      const organGastricBtn = document.getElementById("organGastricBtn");
+      const organProstateBtn = document.getElementById("organProstateBtn");
+      const coresEl = document.getElementById("prostateCores");
+      const findingsEl = document.getElementById("prostateFindings");
+      const coreRangeEl = document.getElementById("prostateCoreRange");
+      const addCoreBtn = document.getElementById("prostateAddCore");
+      const removeCoreBtn = document.getElementById("prostateRemoveCore");
+      const hintEl = document.getElementById("biopsyHint");
 
-      const state = Object.assign({}, api.EMPTY, api.TYPICAL);
+      const HINTS = {
+        gastric: "Diagnosis line plus a short microscopic paragraph for benign, non-neoplastic mucosa, in the style of the existing Gastritis small-biopsy template. Unselected items are left out.",
+        prostate: "Core diagnoses, Gleason patterns, tumor involvement, and case-level findings. Grade group is calculated automatically."
+      };
 
-      api.GROUPS.forEach(function (group) {
+      let currentOrgan = "gastric";
+      const gastricState = Object.assign({}, gastricApi.EMPTY, gastricApi.TYPICAL);
+      let prostateState = prostateApi.initialState();
+
+      gastricApi.GROUPS.forEach(function (group) {
         const row = document.createElement("div");
         row.className = "group";
         const lab = document.createElement("div");
@@ -391,8 +455,8 @@
           btn.dataset.id = opt.id;
           btn.setAttribute("aria-pressed", "false");
           btn.addEventListener("click", function () {
-            state[group.key] = state[group.key] === opt.id ? null : opt.id;
-            render();
+            gastricState[group.key] = gastricState[group.key] === opt.id ? null : opt.id;
+            renderGastric();
           });
           pads.appendChild(btn);
         });
@@ -406,42 +470,251 @@
         statusEl.className = "status-msg" + (kind ? " " + kind : "");
       }
 
-      function render() {
-        groupsEl.querySelectorAll("button[data-group]").forEach(function (btn) {
-          const on = state[btn.dataset.group] === btn.dataset.id;
-          btn.classList.toggle("active", on);
-          btn.setAttribute("aria-pressed", String(on));
-        });
-        const text = api.composeReport(state);
+      function setOutput(text) {
         outputEl.textContent = text;
         copyBtn.disabled = !text;
       }
 
-      document.getElementById("btnClear").addEventListener("click", function () {
-        Object.assign(state, api.EMPTY);
+      function renderGastric() {
+        groupsEl.querySelectorAll("button[data-group]").forEach(function (btn) {
+          const on = gastricState[btn.dataset.group] === btn.dataset.id;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+        setOutput(gastricApi.composeReport(gastricState));
+      }
+
+      function setOrgan(organ) {
+        currentOrgan = organ;
+        const isGastric = organ === "gastric";
+        gastricPanel.hidden = !isGastric;
+        prostatePanel.hidden = isGastric;
+        organGastricBtn.classList.toggle("active", isGastric);
+        organGastricBtn.setAttribute("aria-pressed", String(isGastric));
+        organProstateBtn.classList.toggle("active", !isGastric);
+        organProstateBtn.setAttribute("aria-pressed", String(!isGastric));
+        if (hintEl) hintEl.textContent = HINTS[organ] || HINTS.gastric;
         setStatus("");
-        render();
+        if (isGastric) renderGastric();
+        else renderProstate();
+      }
+
+      function renderProstate() {
+        const romans = prostateApi.ROMANS;
+        const count = prostateState.coreCount;
+        coreRangeEl.textContent = romans[0] + "–" + romans[count - 1];
+        removeCoreBtn.disabled = count <= prostateApi.MIN_CORES;
+        addCoreBtn.disabled = count >= prostateApi.MAX_CORES;
+        if (coresEl.children.length !== count) {
+          coresEl.textContent = "";
+          for (let i = 0; i < count; i++) coresEl.appendChild(buildCoreRow(i));
+        }
+        for (let i = 0; i < count; i++) updateCoreRow(coresEl.children[i], i);
+        updateFindingButtons();
+        setOutput(prostateApi.composeReport(prostateState));
+      }
+
+      function buildCoreRow(index) {
+        const wrap = document.createElement("div");
+        wrap.className = "prostate-core";
+        const main = document.createElement("div");
+        main.className = "prostate-core-main";
+        const roman = document.createElement("span");
+        roman.className = "prostate-roman";
+        roman.dataset.role = "roman";
+        const pads = document.createElement("div");
+        pads.className = "biopsy-pads";
+        [["negative", "Negative"], ["adenocarcinoma", "Adenocarcinoma"]].forEach(function (pair) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = pair[1];
+          btn.dataset.result = pair[0];
+          btn.addEventListener("click", function () {
+            const core = prostateState.cores[index];
+            core.result = core.result === pair[0] ? null : pair[0];
+            if (core.result !== "adenocarcinoma") {
+              core.primary = null;
+              core.secondary = null;
+              core.involvement = "";
+            }
+            prostateState = prostateApi.applyCancerFindingDefaults(prostateState);
+            renderProstate();
+          });
+          pads.appendChild(btn);
+        });
+        main.appendChild(roman);
+        main.appendChild(pads);
+        wrap.appendChild(main);
+        const extra = document.createElement("div");
+        extra.className = "prostate-adeno-extra";
+        const gleasonLab = document.createElement("span");
+        gleasonLab.className = "section-label";
+        gleasonLab.style.margin = "0";
+        gleasonLab.textContent = "Gleason";
+        extra.appendChild(gleasonLab);
+        const primPads = document.createElement("div");
+        primPads.className = "biopsy-pads";
+        primPads.dataset.role = "primary";
+        prostateApi.PATTERNS.forEach(function (n) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = String(n);
+          btn.dataset.pattern = String(n);
+          btn.addEventListener("click", function () {
+            const core = prostateState.cores[index];
+            core.primary = core.primary === n ? null : n;
+            renderProstate();
+          });
+          primPads.appendChild(btn);
+        });
+        extra.appendChild(primPads);
+        const plus = document.createElement("span");
+        plus.className = "prostate-plus";
+        plus.textContent = "+";
+        extra.appendChild(plus);
+        const secPads = document.createElement("div");
+        secPads.className = "biopsy-pads";
+        secPads.dataset.role = "secondary";
+        prostateApi.PATTERNS.forEach(function (n) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = String(n);
+          btn.dataset.pattern = String(n);
+          btn.addEventListener("click", function () {
+            const core = prostateState.cores[index];
+            core.secondary = core.secondary === n ? null : n;
+            renderProstate();
+          });
+          secPads.appendChild(btn);
+        });
+        extra.appendChild(secPads);
+        const inv = document.createElement("input");
+        inv.type = "text";
+        inv.className = "prostate-involvement";
+        inv.maxLength = 40;
+        inv.placeholder = "e.g. 50% or < 5%";
+        inv.autocomplete = "off";
+        inv.addEventListener("input", function () {
+          prostateState.cores[index].involvement = inv.value;
+          setOutput(prostateApi.composeReport(prostateState));
+        });
+        extra.appendChild(inv);
+        wrap.appendChild(extra);
+        return wrap;
+      }
+
+      function updateCoreRow(row, index) {
+        const core = prostateState.cores[index];
+        row.querySelector("[data-role='roman']").textContent = prostateApi.ROMANS[index];
+        row.classList.toggle("is-adeno", core.result === "adenocarcinoma");
+        row.querySelectorAll("button[data-result]").forEach(function (btn) {
+          const on = core.result === btn.dataset.result;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+        row.querySelectorAll("[data-role='primary'] button").forEach(function (btn) {
+          const on = String(core.primary) === btn.dataset.pattern;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+        row.querySelectorAll("[data-role='secondary'] button").forEach(function (btn) {
+          const on = String(core.secondary) === btn.dataset.pattern;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+        const inv = row.querySelector(".prostate-involvement");
+        if (inv && inv !== document.activeElement && inv.value !== (core.involvement || "")) {
+          inv.value = core.involvement || "";
+        }
+      }
+
+      function buildFindingRows() {
+        findingsEl.textContent = "";
+        prostateApi.FINDINGS.forEach(function (finding) {
+          const row = document.createElement("div");
+          row.className = "prostate-finding-row";
+          const lab = document.createElement("div");
+          lab.className = "section-label";
+          lab.style.margin = "0";
+          lab.textContent = finding.noun;
+          const pads = document.createElement("div");
+          pads.className = "biopsy-pads";
+          [["none", "Not identified"], ["present", "Present"]].forEach(function (pair) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = pair[1];
+            btn.dataset.finding = finding.key;
+            btn.dataset.value = pair[0];
+            btn.addEventListener("click", function () {
+              const cur = prostateState.findings[finding.key];
+              prostateState.findings[finding.key] = cur === pair[0] ? null : pair[0];
+              renderProstate();
+            });
+            pads.appendChild(btn);
+          });
+          row.appendChild(lab);
+          row.appendChild(pads);
+          findingsEl.appendChild(row);
+        });
+      }
+
+      function updateFindingButtons() {
+        findingsEl.querySelectorAll("button[data-finding]").forEach(function (btn) {
+          const on = prostateState.findings[btn.dataset.finding] === btn.dataset.value;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+      }
+
+      buildFindingRows();
+      organGastricBtn.addEventListener("click", function () { setOrgan("gastric"); });
+      organProstateBtn.addEventListener("click", function () { setOrgan("prostate"); });
+      addCoreBtn.addEventListener("click", function () {
+        prostateState = prostateApi.addCore(prostateState);
+        renderProstate();
+      });
+      removeCoreBtn.addEventListener("click", function () {
+        prostateState = prostateApi.removeCore(prostateState);
+        renderProstate();
+      });
+
+      document.getElementById("btnClear").addEventListener("click", function () {
+        if (currentOrgan === "prostate") {
+          prostateState = prostateApi.clearedState();
+          setStatus("");
+          renderProstate();
+          return;
+        }
+        Object.assign(gastricState, gastricApi.EMPTY);
+        setStatus("");
+        renderGastric();
       });
 
       document.getElementById("btnTypical").addEventListener("click", function () {
-        Object.assign(state, api.EMPTY, api.TYPICAL);
+        if (currentOrgan === "prostate") {
+          prostateState = prostateApi.typicalState();
+          setStatus("Typical prostate example loaded");
+          renderProstate();
+          return;
+        }
+        Object.assign(gastricState, gastricApi.EMPTY, gastricApi.TYPICAL);
         setStatus("Typical mild chronic gastritis example loaded");
-        render();
+        renderGastric();
       });
 
       copyBtn.addEventListener("click", function () {
-        const text = outputEl.textContent;
-        if (!text) return;
+        const report = outputEl.textContent;
+        if (!report) return;
         function ok() { setStatus("Copied", "ok"); }
         function fail() { setStatus("Copy failed — select the report and copy manually", "err"); }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(ok).catch(fail);
+          navigator.clipboard.writeText(report).then(ok).catch(fail);
         } else {
           fail();
         }
       });
 
-      render();
+      setOrgan("gastric");
     })();
   </script>
 </body>
