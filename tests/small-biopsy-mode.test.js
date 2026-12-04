@@ -106,9 +106,9 @@ test("live Small biopsy UI is graded IM/HP, benign-only, and has no dysplasia/ma
   assert.match(src, /id="biopsyGroups"/);
   assert.doesNotMatch(src, /biopsyMalignancyExtra|biopsyMalignancyText|malignancy-extra/);
   assert.doesNotMatch(src, /dysplasia:\s*['"]none['"]/);
-  assert.match(src, /const state = Object\.assign\(\{\}, api\.EMPTY, api\.TYPICAL\)/);
-  assert.match(src, /Object\.assign\(state, api\.EMPTY, api\.TYPICAL\)/);
-  assert.match(src, /Object\.assign\(state, api\.EMPTY\);/);
+  assert.match(src, /Object\.assign\(\{\}, gastricApi\.EMPTY, gastricApi\.TYPICAL\)/);
+  assert.match(src, /Object\.assign\(gastricState, gastricApi\.EMPTY, gastricApi\.TYPICAL\)/);
+  assert.match(src, /Object\.assign\(gastricState, gastricApi\.EMPTY\);/);
   assert.doesNotMatch(src, /helicobacter:\s*'marked'/);
   const composer = fs.readFileSync(path.join(root, "js/gastric-biopsy-report.js"), "utf8");
   assert.match(composer, /chronicity:\s*"mild"/);
@@ -125,6 +125,23 @@ test("live Small biopsy UI is graded IM/HP, benign-only, and has no dysplasia/ma
   assert.doesNotMatch(composer, /Indeterminate|Oxyntic|Transitional|id:\s*"severe"|label:\s*"Severe"/);
   assert.match(composer, /marked chronic inflammation/);
   assert.match(composer, /marked activity/);
+});
+
+test("Small biopsy mode offers Prostate beside Gastric, and keeps Colon disabled", () => {
+  assert.match(src, /id="organGastricBtn"/);
+  assert.match(src, /id="organProstateBtn"[^>]*>Prostate</);
+  assert.match(src, /id="prostatePanel"/);
+  assert.match(src, /js\/prostate-biopsy-report\.js/);
+  assert.match(src, />Colon</);
+  assert.match(src, /organ-btn"[^>]*disabled[^>]*>Colon</);
+  assert.match(src, /id="biopsyGroups"/);
+  assert.match(src, /prostateApi\.initialState/);
+  assert.match(src, /prostateApi\.typicalState/);
+  assert.match(src, /prostateApi\.clearedState/);
+  const prostate = fs.readFileSync(path.join(root, "js/prostate-biopsy-report.js"), "utf8");
+  assert.match(prostate, /The findings from/);
+  assert.match(prostate, /are as listed follows:-/);
+  assert.match(prostate, /Acinar adenocarcinoma is present/);
 });
 
 async function testLiveSheet() {
